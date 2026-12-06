@@ -109,32 +109,45 @@ function wires(tmp){
  svg.innerHTML=h}
 svg.addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.e;if(id&&confirm('Apagar esta ligação?')){S.edges=S.edges.filter(x=>x.id!=id);render();save()}});
 // pointer interactions
-let drag=null;
+let drag=null;const P=new Map();let pinch=null;
 function toWorld(ev){const r=stage.getBoundingClientRect();return[(ev.clientX-r.left-view.x)/view.k,(ev.clientY-r.top-view.y)/view.k]}
+function startPan(ev){drag={t:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y}}
+function clampK(k){return Math.min(2.5,Math.max(.15,k))}
+function startPinch(){const[a,b]=[...P.values()];const r=stage.getBoundingClientRect();pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,k0:view.k,cx0:(a.x+b.x)/2-r.left,cy0:(a.y+b.y)/2-r.top,vx0:view.x,vy0:view.y};drag=null;wires()}
 stage.addEventListener('pointerdown',ev=>{
  if(ev.target.closest('#side'))return;
+ P.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+ try{stage.setPointerCapture(ev.pointerId)}catch(e){}
+ if(P.size>=2){startPinch();return}
  const port=ev.target.closest('.port.out');
- if(port){drag={t:'wire',from:port.dataset.id,port:port.dataset.port};stage.setPointerCapture(ev.pointerId);ev.preventDefault();return}
+ if(port){drag={t:'wire',from:port.dataset.id,port:port.dataset.port};ev.preventDefault();return}
  const nd=ev.target.closest('.node');
- if(nd){const id=nd.id.slice(3),n=node(id);const[w0,w1]=toWorld(ev);drag={t:'node',id,ox:w0-n.x,oy:w1-n.y,moved:false};if(sel!=id){sel=id;document.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',e.id=='el-'+id));panel()}stage.setPointerCapture(ev.pointerId);return}
+ if(nd){const id=nd.id.slice(3),n=node(id);const[w0,w1]=toWorld(ev);drag={t:'node',id,ox:w0-n.x,oy:w1-n.y,moved:false};if(sel!=id){sel=id;document.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',e.id=='el-'+id));panel()}return}
  if(ev.target.closest('.hit'))return;
- drag={t:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};stage.setPointerCapture(ev.pointerId);
+ startPan(ev);
  if(sel){sel=null;document.querySelectorAll('.node').forEach(e=>e.classList.remove('sel'));panel()}});
-stage.addEventListener('pointermove',ev=>{if(!drag)return;
+let raf=0,last=null;
+function frame(){raf=0;if(pinch&&last){const a=last.a,b=last.b;const r=stage.getBoundingClientRect();const d=Math.hypot(a.x-b.x,a.y-b.y)||1;const k=clampK(pinch.k0*d/pinch.d0);const cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
+  const wx=(pinch.cx0-pinch.vx0)/pinch.k0,wy=(pinch.cy0-pinch.vy0)/pinch.k0;view.k=k;view.x=cx-wx*k;view.y=cy-wy*k;apply()}}
+stage.addEventListener('pointermove',ev=>{if(!P.has(ev.pointerId))return;P.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+ if(pinch&&P.size>=2){const[a,b]=[...P.values()];last={a,b};if(!raf)raf=requestAnimationFrame(frame);return}
+ if(!drag)return;
  if(drag.t=='pan'){view.x=drag.vx+ev.clientX-drag.sx;view.y=drag.vy+ev.clientY-drag.sy;apply()}
  else if(drag.t=='node'){const n=node(drag.id);const[w0,w1]=toWorld(ev);n.x=Math.round(w0-drag.ox);n.y=Math.round(w1-drag.oy);const el=$('#el-'+n.id);el.style.left=n.x+'px';el.style.top=n.y+'px';drag.moved=true;wires()}
  else if(drag.t=='wire'){const a=node(drag.from);wires(path(portPos(a,drag.port),toWorld(ev)))}});
-stage.addEventListener('pointerup',ev=>{if(!drag)return;
- if(drag.t=='wire'){const el=document.elementFromPoint(ev.clientX,ev.clientY);const tgt=el&&el.closest('.node');let to=tgt&&tgt.id.slice(3);
+function endPtr(ev){if(!P.has(ev.pointerId))return;P.delete(ev.pointerId);
+ if(pinch){if(P.size<2){pinch=null;last=null;save();const rem=[...P.values()][0];if(rem)startPan({clientX:rem.x,clientY:rem.y});else drag=null}return}
+ if(!drag){return}
+ if(drag.t=='wire'&&ev.type=='pointerup'){const el=document.elementFromPoint(ev.clientX,ev.clientY);const tgt=el&&el.closest('.node');let to=tgt&&tgt.id.slice(3);
   if(to&&to!=drag.from&&node(to).type!='trigger'&&!S.edges.some(e=>e.from==drag.from&&e.port==drag.port&&e.to==to)){S.edges=S.edges.filter(e=>!(e.from==drag.from&&e.port==drag.port));S.edges.push({id:uid(),from:drag.from,to,port:drag.port});save()}
   wires()}
  if(drag.t=='node'&&drag.moved)save();
  if(drag.t=='pan')save();
- drag=null});
-stage.addEventListener('wheel',ev=>{ev.preventDefault();const r=stage.getBoundingClientRect();const k=Math.min(2,Math.max(.3,view.k*(ev.deltaY<0?1.1:.9)));const mx=ev.clientX-r.left,my=ev.clientY-r.top;view.x=mx-(mx-view.x)*k/view.k;view.y=my-(my-view.y)*k/view.k;view.k=k;apply()},{passive:false});
-// pinch
-let pts=new Map(),pd=0;stage.addEventListener('pointerdown',e=>{pts.set(e.pointerId,e)});stage.addEventListener('pointerup',e=>{pts.delete(e.pointerId);pd=0});stage.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pd=0});
-stage.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);if(pts.size==2){drag=null;const[a,b]=[...pts.values()];const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pd){const r=stage.getBoundingClientRect();const k=Math.min(2,Math.max(.3,view.k*d/pd));const mx=(a.clientX+b.clientX)/2-r.left,my=(a.clientY+b.clientY)/2-r.top;view.x=mx-(mx-view.x)*k/view.k;view.y=my-(my-view.y)*k/view.k;view.k=k;apply()}pd=d}});
+ drag=null}
+stage.addEventListener('pointerup',endPtr);stage.addEventListener('pointercancel',endPtr);
+let wz=null;
+stage.addEventListener('wheel',ev=>{ev.preventDefault();const r=stage.getBoundingClientRect();
+ if(ev.ctrlKey||!ev.shiftKey&&Math.abs(ev.deltaY)>=1&&ev.deltaMode===1||true){const k=clampK(view.k*Math.exp(-ev.deltaY*(ev.ctrlKey?0.01:0.0018)));const mx=ev.clientX-r.left,my=ev.clientY-r.top;view.x=mx-(mx-view.x)*k/view.k;view.y=my-(my-view.y)*k/view.k;view.k=k;apply()}},{passive:false});
 // side panel
 function panel(){const n=sel&&node(sel);if(!n){side.classList.remove('on');return}
  side.classList.add('on');const d=n.data=n.data||{};let h=`<div style="color:${TYPES[n.type].c};font-weight:700">${TYPES[n.type].icon} ${TYPES[n.type].label}</div><label>Nome do bloco</label><input data-k="name" value="">`;
