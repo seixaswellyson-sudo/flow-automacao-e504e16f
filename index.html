@@ -7,8 +7,8 @@
 :root{--bg:#050607;--panel:#0d1012;--line:#1d2326;--red:#ff2a45;--green:#19e28a;--txt:#e8eceb;--mut:#7d8a8a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
-header{height:48px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--panel)}
-header h1{font-size:15px;margin:0;letter-spacing:.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header{height:48px;overflow-x:auto;white-space:nowrap;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:15px;margin:0;letter-spacing:.5px;flex:1;white-space:nowrap}header button{flex:none}
 header h1 b{color:var(--red)}
 button{background:#151a1c;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--green)}
@@ -20,7 +20,7 @@ button.del{border-color:var(--red);color:var(--red)}
 .pal{display:flex;gap:8px;align-items:center;text-align:left}
 #stage{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab;
 background-image:radial-gradient(#1c2225 1px,transparent 1px);background-size:24px 24px}
-svg#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg#wires{position:absolute;left:0;top:0;width:1px;height:1px;pointer-events:none;overflow:visible}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
 #wires,#world{will-change:transform}
 .node{position:absolute;width:190px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:8px 10px;user-select:none;touch-action:none;box-shadow:0 4px 18px #0008}
@@ -47,7 +47,7 @@ svg#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;o
  #palette{width:100%;flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:6px;overflow-x:auto;order:0;flex:none}
  #palette small{display:none}.pal{white-space:nowrap;padding:6px 9px}
  #side{width:100%;top:auto;height:52%;border-left:0;border-top:1px solid var(--line)}
- header button{padding:6px 8px}
+ header button{padding:6px 8px;font-size:13px} header h1 span{display:none} header h1{flex:none}
  #hint{display:none}
 }
 </style></head><body>
@@ -168,7 +168,7 @@ async function sim(){if(running)return;running=true;log.innerHTML='';log.classLi
  running=false}
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 $('#bRun').onclick=sim;
-$('#bFit').onclick=()=>{if(!S.nodes.length)return;const xs=S.nodes.map(n=>n.x),ys=S.nodes.map(n=>n.y);const x0=Math.min(...xs),x1=Math.max(...xs)+200,y0=Math.min(...ys),y1=Math.max(...ys)+90;const r=stage.getBoundingClientRect();const k=Math.min(1.2,Math.max(.3,Math.min(r.width/(x1-x0+80),r.height/(y1-y0+80))));view.k=k;view.x=(r.width-(x1-x0)*k)/2-x0*k;view.y=(r.height-(y1-y0)*k)/2-y0*k;apply()};
+$('#bFit').onclick=()=>{if(!S.nodes.length)return;const xs=S.nodes.map(n=>n.x),ys=S.nodes.map(n=>n.y);const x0=Math.min(...xs),x1=Math.max(...xs)+200,y0=Math.min(...ys),y1=Math.max(...ys)+90;const r=stage.getBoundingClientRect();const k=Math.min(1.2,Math.max(.2,Math.min(r.width/(x1-x0+80),r.height/(y1-y0+80))));view.k=k;view.x=(r.width-(x1-x0)*k)/2-x0*k;view.y=(r.height-(y1-y0)*k)/2-y0*k;apply()};
 $('#bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='fluxo.json';a.click()};
 $('#bImp').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const j=JSON.parse(t);if(!j.nodes||!j.edges)throw 0;S=j;sel=null;render();save()}catch(x){alert('Arquivo inválido')}})};
