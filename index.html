@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>Flow • Automação de e-mail (protótipo)</title>
+<style>
+:root{--bg:#050607;--panel:#0d1012;--line:#1d2326;--red:#ff2a45;--green:#19e28a;--txt:#e8eceb;--mut:#7d8a8a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+header{height:48px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:15px;margin:0;letter-spacing:.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 b{color:var(--red)}
+button{background:#151a1c;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--green)}
+button.pri{background:var(--green);color:#021;border-color:var(--green);font-weight:700}
+button.del{border-color:var(--red);color:var(--red)}
+#app{display:flex;height:calc(100% - 48px)}
+#palette{width:150px;border-right:1px solid var(--line);background:var(--panel);padding:10px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#palette small{color:var(--mut);text-transform:uppercase;letter-spacing:1px;font-size:10px}
+.pal{display:flex;gap:8px;align-items:center;text-align:left}
+#stage{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab;
+background-image:radial-gradient(#1c2225 1px,transparent 1px);background-size:24px 24px}
+svg#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#wires,#world{will-change:transform}
+.node{position:absolute;width:190px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:8px 10px;user-select:none;touch-action:none;box-shadow:0 4px 18px #0008}
+.node.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 22px -4px var(--c)}
+.node.run{animation:pulse .9s}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--c)}100%{box-shadow:0 0 0 18px transparent}}
+.node .t{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--c)}
+.node .n{font-weight:600;margin-top:2px;word-break:break-word}
+.node .s{color:var(--mut);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.port{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--bg);border:2px solid var(--c);top:50%;margin-top:-8px;cursor:crosshair;touch-action:none}
+.port.in{left:-10px}.port.out{right:-10px}.port.out:hover,.port.in:hover{background:var(--c)}
+.port.yes{top:35%}.port.no{top:75%;border-color:var(--red)}
+.port .l{position:absolute;right:20px;top:-2px;font-size:10px;color:var(--mut)}
+#side{position:absolute;right:0;top:0;bottom:0;width:260px;background:var(--panel);border-left:1px solid var(--line);padding:12px;overflow:auto;display:none;z-index:5}
+#side.on{display:block}
+#side label{display:block;margin:10px 0 3px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+#side input,#side textarea,#side select{width:100%;background:#080a0b;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+#side textarea{min-height:120px;resize:vertical}
+#log{position:absolute;left:10px;bottom:10px;max-width:min(420px,60%);max-height:35%;overflow:auto;background:#0d1012ee;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:none;z-index:4}
+#log.on{display:block}#log div{padding:2px 0;color:var(--mut)}#log div b{color:var(--green)}
+#hint{position:absolute;left:10px;top:10px;color:var(--mut);font-size:12px;pointer-events:none;max-width:60%}
+@media(max-width:700px){
+ #app{flex-direction:column}
+ #palette{width:100%;flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:6px;overflow-x:auto;order:0;flex:none}
+ #palette small{display:none}.pal{white-space:nowrap;padding:6px 9px}
+ #side{width:100%;top:auto;height:52%;border-left:0;border-top:1px solid var(--line)}
+ header button{padding:6px 8px}
+ #hint{display:none}
+}
+</style></head><body>
+<header><h1><b>FLOW</b> · Automação de e-mail <span style="color:var(--mut)">(protótipo)</span></h1>
+<button id="bRun" class="pri">▶ Simular</button><button id="bFit">Centralizar</button><button id="bExp">Exportar</button><button id="bImp">Importar</button><button id="bNew">Novo</button></header>
+<div id="app">
+<div id="palette"><small>Blocos</small></div>
+<div id="stage"><div id="hint">Arraste os blocos. Puxe do círculo da direita até o círculo da esquerda de outro bloco para ligar. Toque numa seta para apagar.</div>
+<div id="world"><svg id="wires"></svg></div>
+<div id="log"></div>
+<div id="side"></div></div></div>
+<input type="file" id="file" accept=".json" hidden>
+<script>
+const TYPES={
+ trigger:{label:'Gatilho',icon:'⚡',c:'#19e28a',name:'Inscrição na lista',sub:'Quando alguém entra'},
+ email:{label:'E-mail',icon:'✉',c:'#ff2a45',name:'Novo e-mail',sub:'Assunto...'},
+ wait:{label:'Espera',icon:'⏱',c:'#f5b942',name:'Esperar 1 dia',sub:''},
+ cond:{label:'Condição',icon:'⑂',c:'#6ea8ff',name:'Abriu o e-mail?',sub:''},
+ tag:{label:'Ação/Tag',icon:'🏷',c:'#c07bff',name:'Adicionar tag',sub:''},
+ end:{label:'Fim',icon:'■',c:'#8a9494',name:'Fim',sub:''}
+};
+const KEY='flow-proto-v1';
+let S=load()||demo();
+let view={x:60,y:60,k:1},sel=null;
+const $=s=>document.querySelector(s),stage=$('#stage'),world=$('#world'),svg=$('#wires'),side=$('#side');
+function uid(){return 'n'+Math.random().toString(36).slice(2,8)}
+function demo(){
+ const a={id:'a',type:'trigger',x:0,y:80,name:'Inscrição na lista',data:{list:'Leads',},};
+ const b={id:'b',type:'email',x:260,y:80,name:'E-mail de boas-vindas',data:{subject:'Bem-vindo!',body:'Olá {{nome}},\n\nObrigado por se inscrever.'}};
+ const c={id:'c',type:'wait',x:520,y:80,name:'Esperar 2 dias',data:{days:2}};
+ const d={id:'d',type:'cond',x:780,y:80,name:'Abriu o e-mail?',data:{test:'opened'}};
+ const e={id:'e',type:'email',x:1040,y:10,name:'E-mail de oferta',data:{subject:'Uma oferta para você',body:'Olá {{nome}}, veja isto...'}};
+ const f={id:'f',type:'tag',x:1040,y:190,name:'Tag: frio',data:{tag:'frio'}};
+ return {nodes:[a,b,c,d,e,f],edges:[{id:'e1',from:'a',to:'b',port:'out'},{id:'e2',from:'b',to:'c',port:'out'},{id:'e3',from:'c',to:'d',port:'out'},{id:'e4',from:'d',to:'e',port:'yes'},{id:'e5',from:'d',to:'f',port:'no'}]}}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function apply(){world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`}
+// palette
+Object.entries(TYPES).forEach(([k,t])=>{const b=document.createElement('button');b.className='pal';b.innerHTML=`<span style="color:${t.c}">${t.icon}</span> ${t.label}`;b.onclick=()=>{const r=stage.getBoundingClientRect();const n={id:uid(),type:k,x:(r.width/2-view.x)/view.k-95+Math.random()*30,y:(r.height/2-view.y)/view.k-30+Math.random()*30,name:t.name,data:{}};S.nodes.push(n);sel=n.id;render();save()};$('#palette').appendChild(b)});
+function node(id){return S.nodes.find(n=>n.id==id)}
+function summary(n){const d=n.data||{};if(n.type=='email')return d.subject||'(sem assunto)';if(n.type=='wait')return (d.days||0)+' dia(s) '+(d.hours||0)+' h';if(n.type=='tag')return d.tag||'';if(n.type=='trigger')return d.list?'Lista: '+d.list:'';if(n.type=='cond')return d.test=='clicked'?'Clicou no link?':'Abriu o e-mail?'; return ''}
+function render(){
+ world.querySelectorAll('.node').forEach(e=>e.remove());
+ S.nodes.forEach(n=>{const t=TYPES[n.type];const el=document.createElement('div');el.className='node'+(sel==n.id?' sel':'');el.id='el-'+n.id;el.style.cssText=`left:${n.x}px;top:${n.y}px;--c:${t.c}`;
+  el.innerHTML=`<div class="t">${t.icon} ${t.label}</div><div class="n"></div><div class="s"></div>`;el.querySelector('.n').textContent=n.name;el.querySelector('.s').textContent=summary(n);
+  if(n.type!='trigger'){const p=document.createElement('div');p.className='port in';p.dataset.id=n.id;el.appendChild(p)}
+  if(n.type=='cond'){['yes','no'].forEach(k=>{const p=document.createElement('div');p.className='port out '+k;p.dataset.id=n.id;p.dataset.port=k;p.innerHTML=`<span class="l">${k=='yes'?'sim':'não'}</span>`;el.appendChild(p)})}
+  else if(n.type!='end'){const p=document.createElement('div');p.className='port out';p.dataset.id=n.id;p.dataset.port='out';el.appendChild(p)}
+  world.appendChild(el)});
+ wires();panel();}
+function portPos(n,port){const el=$('#el-'+n.id);const w=el?el.offsetWidth:190,h=el?el.offsetHeight:70;const f=port=='yes'?.35:port=='no'?.75:.5;return[n.x+w,n.y+h*f]}
+function inPos(n){const el=$('#el-'+n.id);return[n.x,n.y+(el?el.offsetHeight:70)/2]}
+function path(a,b){const dx=Math.max(50,Math.abs(b[0]-a[0])/2);return `M${a[0]},${a[1]} C${a[0]+dx},${a[1]} ${b[0]-dx},${b[1]} ${b[0]},${b[1]}`}
+function wires(tmp){
+ let h='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#19e28a"/></marker><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ff2a45"/></marker></defs>';
+ S.edges.forEach(e=>{const a=node(e.from),b=node(e.to);if(!a||!b)return;const d=path(portPos(a,e.port),inPos(b));const no=e.port=='no';
+  h+=`<path d="${d}" fill="none" stroke="${no?'#ff2a45':'#19e28a'}" stroke-width="2.2" marker-end="url(#${no?'ar2':'ar'})"/><path class="hit" data-e="${e.id}" d="${d}" fill="none" stroke="transparent" stroke-width="18" style="pointer-events:stroke;cursor:pointer"/>`});
+ if(tmp)h+=`<path d="${tmp}" fill="none" stroke="#fff" stroke-dasharray="5 4" stroke-width="2"/>`;
+ svg.innerHTML=h}
+svg.addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.e;if(id&&confirm('Apagar esta ligação?')){S.edges=S.edges.filter(x=>x.id!=id);render();save()}});
+// pointer interactions
+let drag=null;
+function toWorld(ev){const r=stage.getBoundingClientRect();return[(ev.clientX-r.left-view.x)/view.k,(ev.clientY-r.top-view.y)/view.k]}
+stage.addEventListener('pointerdown',ev=>{
+ if(ev.target.closest('#side'))return;
+ const port=ev.target.closest('.port.out');
+ if(port){drag={t:'wire',from:port.dataset.id,port:port.dataset.port};stage.setPointerCapture(ev.pointerId);ev.preventDefault();return}
+ const nd=ev.target.closest('.node');
+ if(nd){const id=nd.id.slice(3),n=node(id);const[w0,w1]=toWorld(ev);drag={t:'node',id,ox:w0-n.x,oy:w1-n.y,moved:false};if(sel!=id){sel=id;document.querySelectorAll('.node').forEach(e=>e.classList.toggle('sel',e.id=='el-'+id));panel()}stage.setPointerCapture(ev.pointerId);return}
+ if(ev.target.closest('.hit'))return;
+ drag={t:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};stage.setPointerCapture(ev.pointerId);
+ if(sel){sel=null;document.querySelectorAll('.node').forEach(e=>e.classList.remove('sel'));panel()}});
+stage.addEventListener('pointermove',ev=>{if(!drag)return;
+ if(drag.t=='pan'){view.x=drag.vx+ev.clientX-drag.sx;view.y=drag.vy+ev.clientY-drag.sy;apply()}
+ else if(drag.t=='node'){const n=node(drag.id);const[w0,w1]=toWorld(ev);n.x=Math.round(w0-drag.ox);n.y=Math.round(w1-drag.oy);const el=$('#el-'+n.id);el.style.left=n.x+'px';el.style.top=n.y+'px';drag.moved=true;wires()}
+ else if(drag.t=='wire'){const a=node(drag.from);wires(path(portPos(a,drag.port),toWorld(ev)))}});
+stage.addEventListener('pointerup',ev=>{if(!drag)return;
+ if(drag.t=='wire'){const el=document.elementFromPoint(ev.clientX,ev.clientY);const tgt=el&&el.closest('.node');let to=tgt&&tgt.id.slice(3);
+  if(to&&to!=drag.from&&node(to).type!='trigger'&&!S.edges.some(e=>e.from==drag.from&&e.port==drag.port&&e.to==to)){S.edges=S.edges.filter(e=>!(e.from==drag.from&&e.port==drag.port));S.edges.push({id:uid(),from:drag.from,to,port:drag.port});save()}
+  wires()}
+ if(drag.t=='node'&&drag.moved)save();
+ if(drag.t=='pan')save();
+ drag=null});
+stage.addEventListener('wheel',ev=>{ev.preventDefault();const r=stage.getBoundingClientRect();const k=Math.min(2,Math.max(.3,view.k*(ev.deltaY<0?1.1:.9)));const mx=ev.clientX-r.left,my=ev.clientY-r.top;view.x=mx-(mx-view.x)*k/view.k;view.y=my-(my-view.y)*k/view.k;view.k=k;apply()},{passive:false});
+// pinch
+let pts=new Map(),pd=0;stage.addEventListener('pointerdown',e=>{pts.set(e.pointerId,e)});stage.addEventListener('pointerup',e=>{pts.delete(e.pointerId);pd=0});stage.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pd=0});
+stage.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);if(pts.size==2){drag=null;const[a,b]=[...pts.values()];const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pd){const r=stage.getBoundingClientRect();const k=Math.min(2,Math.max(.3,view.k*d/pd));const mx=(a.clientX+b.clientX)/2-r.left,my=(a.clientY+b.clientY)/2-r.top;view.x=mx-(mx-view.x)*k/view.k;view.y=my-(my-view.y)*k/view.k;view.k=k;apply()}pd=d}});
+// side panel
+function panel(){const n=sel&&node(sel);if(!n){side.classList.remove('on');return}
+ side.classList.add('on');const d=n.data=n.data||{};let h=`<div style="color:${TYPES[n.type].c};font-weight:700">${TYPES[n.type].icon} ${TYPES[n.type].label}</div><label>Nome do bloco</label><input data-k="name" value="">`;
+ if(n.type=='trigger')h+=`<label>Lista / origem</label><input data-d="list" value="">`;
+ if(n.type=='email')h+=`<label>Assunto</label><input data-d="subject"><label>Mensagem</label><textarea data-d="body"></textarea><div style="color:var(--mut);font-size:11px;margin-top:4px">Use {{nome}} para o nome. Nada é enviado de verdade.</div>`;
+ if(n.type=='wait')h+=`<label>Dias</label><input type="number" min="0" data-d="days"><label>Horas</label><input type="number" min="0" data-d="hours">`;
+ if(n.type=='cond')h+=`<label>Teste</label><select data-d="test"><option value="opened">Abriu o e-mail?</option><option value="clicked">Clicou no link?</option></select>`;
+ if(n.type=='tag')h+=`<label>Tag</label><input data-d="tag">`;
+ h+=`<div style="display:flex;gap:8px;margin-top:16px"><button id="bClose">Fechar</button><button class="del" id="bDel">Apagar bloco</button></div>`;
+ side.innerHTML=h;
+ side.querySelectorAll('[data-k]').forEach(i=>{i.value=n.name;i.oninput=()=>{n.name=i.value;refresh(n);save()}});
+ side.querySelectorAll('[data-d]').forEach(i=>{i.value=d[i.dataset.d]??'';i.oninput=()=>{d[i.dataset.d]=i.type=='number'?+i.value:i.value;if(n.type=='wait'){n.name='Esperar '+(d.days||0)+'d '+(d.hours||0)+'h';}refresh(n);save()}});
+ $('#bClose').onclick=()=>{sel=null;render()};
+ $('#bDel').onclick=()=>{if(!confirm('Apagar este bloco?'))return;S.nodes=S.nodes.filter(x=>x.id!=n.id);S.edges=S.edges.filter(e=>e.from!=n.id&&e.to!=n.id);sel=null;render();save()}}
+function refresh(n){const el=$('#el-'+n.id);if(!el)return;el.querySelector('.n').textContent=n.name;el.querySelector('.s').textContent=summary(n);wires()}
+// simulate
+const log=$('#log');let running=false;
+function say(m){const d=document.createElement('div');d.innerHTML=m;log.appendChild(d);log.scrollTop=1e9}
+async function sim(){if(running)return;running=true;log.innerHTML='';log.classList.add('on');
+ const start=S.nodes.find(n=>n.type=='trigger');if(!start){say('Falta um bloco Gatilho.');running=false;return}
+ let cur=start,day=0,guard=0;say('<b>Contato entrou</b> (simulação, nada é enviado).');
+ while(cur&&guard++<40){const el=$('#el-'+cur.id);el.classList.remove('run');void el.offsetWidth;el.classList.add('run');const d=cur.data||{};let port='out';
+  if(cur.type=='email')say(`Dia ${day}: ✉ enviaria "<b>${esc(d.subject||'(sem assunto)')}</b>"`);
+  else if(cur.type=='wait'){day+=(d.days||0)+(d.hours||0)/24;say(`Espera até o dia ${+day.toFixed(1)}`)}
+  else if(cur.type=='cond'){const r=Math.random()<.5;port=r?'yes':'no';say(`Condição "${cur.name}": ${r?'sim':'não'} (sorteado)`)}
+  else if(cur.type=='tag')say(`🏷 Tag "${esc(d.tag||'')}" aplicada`);
+  else if(cur.type=='end'){say('Fim do fluxo.');break}
+  else say(`⚡ ${esc(cur.name)}`);
+  await new Promise(r=>setTimeout(r,650));
+  const e=S.edges.find(e=>e.from==cur.id&&e.port==port);cur=e&&node(e.to);if(!e){say('Fim (sem próxima ligação).');break}}
+ running=false}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+$('#bRun').onclick=sim;
+$('#bFit').onclick=()=>{if(!S.nodes.length)return;const xs=S.nodes.map(n=>n.x),ys=S.nodes.map(n=>n.y);const x0=Math.min(...xs),x1=Math.max(...xs)+200,y0=Math.min(...ys),y1=Math.max(...ys)+90;const r=stage.getBoundingClientRect();const k=Math.min(1.2,Math.max(.3,Math.min(r.width/(x1-x0+80),r.height/(y1-y0+80))));view.k=k;view.x=(r.width-(x1-x0)*k)/2-x0*k;view.y=(r.height-(y1-y0)*k)/2-y0*k;apply()};
+$('#bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='fluxo.json';a.click()};
+$('#bImp').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const j=JSON.parse(t);if(!j.nodes||!j.edges)throw 0;S=j;sel=null;render();save()}catch(x){alert('Arquivo inválido')}})};
+$('#bNew').onclick=()=>{if(confirm('Começar um fluxo novo? O atual será apagado.')){S={nodes:[{id:uid(),type:'trigger',x:0,y:60,name:TYPES.trigger.name,data:{}}],edges:[]};sel=null;render();save()}};
+apply();render();setTimeout(()=>$('#bFit').click(),50);
+addEventListener('resize',()=>$('#bFit').click());
+</script></body></html>
